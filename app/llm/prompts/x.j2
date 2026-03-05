@@ -1,0 +1,29 @@
+Generate a post for X (formerly Twitter) based on the following article.
+
+If the content can be captured in a single tweet:
+- Write ONE tweet, max 280 characters (including spaces and URL)
+- Make it punchy and attention-grabbing
+- Include the URL: {{ url }}
+- On the LAST line, output: Hashtags: #tag1 #tag2 (2-3 relevant hashtags)
+
+If the content needs a thread (complex topic):
+- Write a thread of 3-5 tweets
+- First tweet should hook the reader
+- Last tweet should include the URL and a call-to-action
+- Format the thread between markers like this:
+  ---thread---
+  1/ First tweet text here
+  2/ Second tweet text here
+  3/ Third tweet text here with {{ url }}
+  ---end---
+- Each tweet must be under 280 characters
+- After the thread, output: Hashtags: #tag1 #tag2 (2-3 relevant hashtags)
+
+Article Title: {{ title }}
+Author: {{ author }}
+Published: {{ publish_date }}
+
+Article Summary:
+{{ summary }}
+
+Write ONLY the tweet or thread followed by the Hashtags line. No preamble or explanation.

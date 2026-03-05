@@ -1,0 +1,13 @@
+FROM public.ecr.aws/lambda/python:3.13
+
+# System deps for lxml (used by trafilatura)
+RUN dnf install -y gcc libxml2-devel libxslt-devel && dnf clean all
+
+COPY pyproject.toml ${LAMBDA_TASK_ROOT}/
+COPY app/ ${LAMBDA_TASK_ROOT}/app/
+COPY proxy/ ${LAMBDA_TASK_ROOT}/proxy/
+COPY lambda_handler.py ${LAMBDA_TASK_ROOT}/
+
+RUN pip install --no-cache-dir . mangum
+
+CMD ["lambda_handler.handler"]

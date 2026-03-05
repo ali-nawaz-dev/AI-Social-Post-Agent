@@ -1,0 +1,18 @@
+Generate a LinkedIn post based on the following article. The post should:
+
+- Start with a compelling hook (first 2 lines are critical for engagement)
+- Be professional yet conversational in tone
+- Summarize the key insight or takeaway from the article
+- Be between 800 and 1300 characters (including spaces)
+- End with a call-to-action or thought-provoking question
+- Include a line that says "Read more: {{ url }}"
+- On the LAST line, output exactly: Hashtags: #tag1 #tag2 #tag3 (3-5 relevant hashtags)
+
+Article Title: {{ title }}
+Author: {{ author }}
+Published: {{ publish_date }}
+
+Article Content:
+{{ text }}
+
+Write ONLY the LinkedIn post text followed by the Hashtags line. No preamble or explanation.
