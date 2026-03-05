@@ -32,8 +32,11 @@ CREATE TABLE IF NOT EXISTS post_history (
     article_title TEXT NOT NULL DEFAULT '',
     article_image TEXT,
     platform TEXT NOT NULL,
+    content_format TEXT NOT NULL DEFAULT 'text_image',
     post_text TEXT NOT NULL,
     hashtags TEXT NOT NULL DEFAULT '[]',
+    slide_images TEXT NOT NULL DEFAULT '[]',
+    video_url TEXT,
     status TEXT NOT NULL DEFAULT 'draft',
     publish_url TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -67,6 +70,20 @@ async def init_db() -> None:
     try:
         await db.executescript(_SCHEMA)
         await db.commit()
+
+        cursor = await db.execute("PRAGMA table_info(post_history)")
+        columns = {row["name"] for row in await cursor.fetchall()}
+        migrations = {
+            "content_format": "ALTER TABLE post_history ADD COLUMN content_format TEXT NOT NULL DEFAULT 'text_image'",
+            "slide_images": "ALTER TABLE post_history ADD COLUMN slide_images TEXT NOT NULL DEFAULT '[]'",
+            "video_url": "ALTER TABLE post_history ADD COLUMN video_url TEXT",
+        }
+        for col, sql in migrations.items():
+            if col not in columns:
+                await db.execute(sql)
+                logger.info("Migrated: added column %s to post_history", col)
+        await db.commit()
+
         logger.info("Database initialized at %s", _DB_PATH)
     finally:
         await db.close()
@@ -120,21 +137,28 @@ async def save_post(
     article_image: str | None = None,
     user_id: int | None = None,
     status: str = "draft",
+    content_format: str = "text_image",
+    slide_images: list[str] | None = None,
+    video_url: str | None = None,
 ) -> int:
     db = await get_db()
     try:
         cursor = await db.execute(
             """INSERT INTO post_history
-               (user_id, source_url, article_title, article_image, platform, post_text, hashtags, status)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+               (user_id, source_url, article_title, article_image, platform, content_format,
+                post_text, hashtags, slide_images, video_url, status)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 user_id,
                 source_url,
                 article_title,
                 article_image,
                 platform,
+                content_format,
                 post_text,
                 json.dumps(hashtags or []),
+                json.dumps(slide_images or []),
+                video_url,
                 status,
             ),
         )
@@ -152,6 +176,7 @@ async def get_post(post_id: int) -> Optional[dict]:
         if row:
             d = dict(row)
             d["hashtags"] = json.loads(d["hashtags"])
+            d["slide_images"] = json.loads(d.get("slide_images") or "[]")
             return d
         return None
     finally:
@@ -218,6 +243,7 @@ async def list_posts(
         for row in rows:
             d = dict(row)
             d["hashtags"] = json.loads(d["hashtags"])
+            d["slide_images"] = json.loads(d.get("slide_images") or "[]")
             results.append(d)
         return results
     finally:

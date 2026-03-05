@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.dashboard.routes import router as dashboard_router
@@ -38,6 +40,10 @@ app.add_middleware(RateLimitMiddleware, max_requests=30, window=60)
 register_routes(app)
 app.include_router(dashboard_router)
 
+_MEDIA_DIR = Path("media_cache")
+_MEDIA_DIR.mkdir(exist_ok=True)
+app.mount("/media_cache", StaticFiles(directory=str(_MEDIA_DIR)), name="media_cache")
+
 
 @app.get("/health")
 async def health() -> dict:
@@ -47,6 +53,7 @@ async def health() -> dict:
 class TestRequest(BaseModel):
     url: str
     platforms: Optional[list[str]] = None
+    content_format: str = "text_image"
     generate_image: bool = False
 
 
@@ -55,9 +62,11 @@ async def test_generate(req: TestRequest):
     """Direct HTTP endpoint for testing -- no messaging platform needed.
 
     Send a JSON body like: {"url": "https://example.com/article"}
-    Optionally: {"url": "...", "platforms": ["linkedin"], "generate_image": true}
+    Optionally: {"url": "...", "platforms": ["linkedin"], "content_format": "slides"}
+
+    Supported content_format values: text_only, text_image, text_video, slides
     """
-    from app.models.post import SocialPlatform
+    from app.models.post import ContentFormat, SocialPlatform
     from app.pipeline import generate_posts_from_url
 
     platforms = None
@@ -65,8 +74,13 @@ async def test_generate(req: TestRequest):
         platforms = [SocialPlatform(p) for p in req.platforms]
 
     try:
+        fmt = ContentFormat(req.content_format)
+    except ValueError:
+        fmt = ContentFormat.TEXT_IMAGE
+
+    try:
         result = await generate_posts_from_url(
-            req.url, platforms=platforms, generate_image=req.generate_image
+            req.url, platforms=platforms, content_format=fmt, generate_image=req.generate_image
         )
     except Exception as e:
         logger = logging.getLogger(__name__)
@@ -88,16 +102,21 @@ async def test_generate(req: TestRequest):
     return {
         "article_title": result.article_title,
         "source_url": result.source_url,
+        "content_format": result.content_format.value,
         "article_image": result.article_image,
         "generated_image": result.generated_image,
+        "warnings": result.warnings,
         "posts": [
             {
                 "platform": post.platform.value,
+                "content_format": post.content_format.value,
                 "text": post.text,
                 "hashtags": post.hashtags,
                 "is_thread": post.is_thread,
                 "thread_parts": post.thread_parts,
                 "image_url": post.image_url,
+                "slide_images": post.slide_images,
+                "video_url": post.video_url,
             }
             for post in result.posts
         ],

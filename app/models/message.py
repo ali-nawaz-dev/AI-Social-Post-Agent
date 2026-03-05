@@ -45,3 +45,4 @@ class ArticleContent(BaseModel):
     publish_date: Optional[str] = None
     og_image: Optional[str] = None
     images: list[str] = []
+    raw_html: Optional[str] = None

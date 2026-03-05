@@ -1,0 +1,38 @@
+Generate a LinkedIn carousel/slides post based on the following article.
+
+The output must have TWO parts:
+
+PART 1 — A short caption (2-3 sentences) to accompany the carousel. Include a call-to-action.
+End with: Hashtags: #tag1 #tag2 #tag3 (3-5 relevant hashtags)
+
+PART 2 — The slide content, formatted between markers. Each slide should have a title and 1-3 short bullet points. Aim for 5-8 slides.
+
+Format:
+---slide 1---
+Title: [slide title]
+• Bullet point one
+• Bullet point two
+---slide 2---
+Title: [slide title]
+• Bullet point one
+• Bullet point two
+• Bullet point three
+---slide 3---
+...
+---endslides---
+
+Rules:
+- Slide 1 should be a cover: just a compelling title and subtitle
+- Last slide should be a CTA: "Read more at {{ url }}" or "Follow for more"
+- Keep each bullet under 15 words
+- Use clear, professional language
+- Each slide title should be max 6 words
+
+Article Title: {{ title }}
+Author: {{ author }}
+Published: {{ publish_date }}
+
+Article Content:
+{{ text }}
+
+Write ONLY the caption, hashtags line, and slide content. No preamble.

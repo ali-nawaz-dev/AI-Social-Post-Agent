@@ -20,7 +20,6 @@ _HEADERS = {
     ),
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.9",
-    "Accept-Encoding": "gzip, deflate, br",
     "Cache-Control": "no-cache",
     "Pragma": "no-cache",
     "Sec-Ch-Ua": '"Not A(Brand";v="8", "Chromium";v="131", "Google Chrome";v="131"',
@@ -42,6 +41,12 @@ async def scrape_url(url: str, max_retries: int = 3) -> ArticleContent:
     return _parse_html(url, html)
 
 
+def _is_dns_error(exc: Exception) -> bool:
+    """Check whether the root cause is a DNS resolution failure."""
+    msg = str(exc).lower()
+    return "nodename nor servname" in msg or "name or service not known" in msg or "getaddrinfo failed" in msg
+
+
 async def _fetch_with_retry(url: str, max_retries: int) -> str:
     """Fetch URL with exponential backoff retry and trafilatura fallback."""
     import asyncio
@@ -61,6 +66,12 @@ async def _fetch_with_retry(url: str, max_retries: int) -> str:
                 return resp.text
         except (httpx.HTTPStatusError, httpx.ConnectError, httpx.TimeoutException) as e:
             last_error = e
+            if _is_dns_error(e):
+                from urllib.parse import urlparse
+                host = urlparse(url).hostname or url
+                raise ConnectionError(
+                    f"Cannot resolve hostname '{host}'. Check your internet connection or verify the URL is correct."
+                ) from e
             if isinstance(e, httpx.HTTPStatusError) and e.response.status_code in (403, 406):
                 logger.info("Got %s from httpx, falling back to trafilatura downloader", e.response.status_code)
                 break
@@ -117,6 +128,7 @@ def _parse_html(url: str, html: str) -> ArticleContent:
         publish_date=publish_date,
         og_image=og_image,
         images=images,
+        raw_html=html,
     )
 
 

@@ -1,0 +1,36 @@
+Generate a Twitter/X carousel post based on the following article.
+
+The output must have TWO parts:
+
+PART 1 — A punchy tweet caption (max 200 characters) to accompany the carousel images.
+End with: Hashtags: #tag1 #tag2 (2-3 relevant hashtags)
+
+PART 2 — The slide content, formatted between markers. Each slide should have a bold heading and 1-2 short points. Aim for 4-6 slides.
+
+Format:
+---slide 1---
+Title: [slide title]
+• Key point one
+• Key point two
+---slide 2---
+Title: [slide title]
+• Key point
+---slide 3---
+...
+---endslides---
+
+Rules:
+- Slide 1 should be a cover: just a punchy title
+- Last slide should be a CTA: "Read: {{ url }}" or "Follow for more"
+- Keep bullets under 12 words — X audiences scan fast
+- Bold, direct language
+- Each slide title should be max 5 words
+
+Article Title: {{ title }}
+Author: {{ author }}
+Published: {{ publish_date }}
+
+Article Summary:
+{{ summary }}
+
+Write ONLY the caption, hashtags line, and slide content. No preamble.

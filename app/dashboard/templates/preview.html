@@ -39,16 +39,26 @@
     <!-- Platform-styled post card -->
     <div x-data="{ editing: false }" class="bg-white rounded-xl border border-gray-200 overflow-hidden mb-6">
         <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-            <span class="inline-flex items-center gap-2 text-sm font-semibold
-                {% if post.platform == 'linkedin' %}text-blue-700{% else %}text-gray-900{% endif %}">
-                {% if post.platform == 'linkedin' %}
-                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
-                LinkedIn Post
-                {% else %}
-                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-                X / Twitter Post
-                {% endif %}
-            </span>
+            <div class="flex items-center gap-3">
+                <span class="inline-flex items-center gap-2 text-sm font-semibold
+                    {% if post.platform == 'linkedin' %}text-blue-700{% else %}text-gray-900{% endif %}">
+                    {% if post.platform == 'linkedin' %}
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+                    LinkedIn Post
+                    {% else %}
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                    X / Twitter Post
+                    {% endif %}
+                </span>
+                {% set fmt = post.get('content_format', 'text_image') if post.get else 'text_image' %}
+                <span class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full
+                    {% if fmt == 'slides' %}bg-purple-100 text-purple-700
+                    {% elif fmt == 'text_video' %}bg-rose-100 text-rose-700
+                    {% elif fmt == 'text_only' %}bg-gray-100 text-gray-600
+                    {% else %}bg-blue-100 text-blue-700{% endif %}">
+                    {{ fmt | replace('_', ' ') | title }}
+                </span>
+            </div>
             {% if post.status == 'draft' %}
             <button @click="editing = !editing" class="text-sm text-gray-500 hover:text-gray-700 font-medium" x-text="editing ? 'Cancel Edit' : 'Edit'"></button>
             {% endif %}
@@ -62,6 +72,28 @@
                 </div>
                 {% if post.hashtags %}
                 <p class="mt-3 text-sm text-indigo-500">{{ post.hashtags | join(' ') }}</p>
+                {% endif %}
+
+                {% if post.slide_images %}
+                <div class="mt-4">
+                    <p class="text-xs font-medium text-gray-500 mb-2">Slides ({{ post.slide_images|length }})</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {% for slide in post.slide_images %}
+                        <img src="/media_cache/{{ slide.split('/')[-1] }}" alt="Slide {{ loop.index }}"
+                             class="rounded-lg border border-gray-200 shadow-sm w-full aspect-square object-cover">
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if post.video_url %}
+                <div class="mt-4 flex items-center gap-2 p-3 bg-rose-50 rounded-lg border border-rose-200">
+                    <svg class="w-5 h-5 text-rose-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                    <div>
+                        <p class="text-sm font-medium text-rose-700">Video attached</p>
+                        <a href="{{ post.video_url }}" target="_blank" rel="noopener" class="text-xs text-rose-500 hover:underline truncate block">{{ post.video_url }}</a>
+                    </div>
+                </div>
                 {% endif %}
             </div>
 

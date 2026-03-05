@@ -125,12 +125,18 @@ async def home(request: Request):
 
 
 @router.post("/generate", response_class=HTMLResponse)
-async def generate(request: Request, url: str = Form(...), linkedin: str = Form(None), x: str = Form(None)):
+async def generate(
+    request: Request,
+    url: str = Form(...),
+    linkedin: str = Form(None),
+    x: str = Form(None),
+    content_format: str = Form("text_image"),
+):
     user = await _guard(request)
     if not user:
         return HTMLResponse("<p class='text-red-500 text-sm'>Not authenticated</p>", status_code=401)
 
-    from app.models.post import SocialPlatform
+    from app.models.post import ContentFormat, SocialPlatform
     from app.pipeline import generate_posts_from_url
 
     platforms = []
@@ -142,7 +148,12 @@ async def generate(request: Request, url: str = Form(...), linkedin: str = Form(
         platforms = [SocialPlatform.LINKEDIN, SocialPlatform.X]
 
     try:
-        result = await generate_posts_from_url(url, platforms=platforms)
+        fmt = ContentFormat(content_format)
+    except ValueError:
+        fmt = ContentFormat.TEXT_IMAGE
+
+    try:
+        result = await generate_posts_from_url(url, platforms=platforms, content_format=fmt)
     except Exception as e:
         logger.exception("Generate failed for %s", url)
         return templates.TemplateResponse("_generate_result.html", {"request": request, "error": str(e)})
@@ -157,12 +168,15 @@ async def generate(request: Request, url: str = Form(...), linkedin: str = Form(
             hashtags=post.hashtags,
             article_image=result.article_image,
             user_id=user["id"],
+            content_format=post.content_format.value,
+            slide_images=post.slide_images,
+            video_url=post.video_url,
         )
         saved = await get_post(post_id)
         saved_posts.append(saved)
-        await log_audit("generate", platform=post.platform.value, user_id=user["id"], success=True, details=url)
+        await log_audit("generate", platform=post.platform.value, user_id=user["id"], success=True, details=f"{url} format={content_format}")
 
-    return templates.TemplateResponse("_generate_result.html", {"request": request, "posts": saved_posts})
+    return templates.TemplateResponse("_generate_result.html", {"request": request, "posts": saved_posts, "warnings": result.warnings})
 
 
 @router.post("/simulate-channel", response_class=HTMLResponse)

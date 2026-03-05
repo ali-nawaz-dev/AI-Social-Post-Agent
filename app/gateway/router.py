@@ -26,6 +26,9 @@ async def _persist_result(result: PostResult) -> list[int]:
             post_text=post.text,
             hashtags=post.hashtags,
             article_image=result.article_image,
+            content_format=post.content_format.value,
+            slide_images=post.slide_images,
+            video_url=post.video_url,
         )
         post_ids.append(pid)
     await log_audit("generate_webhook", details=result.source_url, success=True)
