@@ -120,7 +120,15 @@ async def home(request: Request):
     recent = await list_posts(user_id=uid, limit=5)
 
     stats = {"today": today, "week": week, "published": published, "success_rate": success_rate}
-    return templates.TemplateResponse("home.html", _ctx(request, user, "home", stats=stats, recent_posts=recent))
+
+    channels = {
+        "WhatsApp": {"configured": bool(settings.whatsapp_access_token), "icon": "whatsapp"},
+        "Telegram": {"configured": bool(settings.telegram_bot_token), "icon": "telegram"},
+        "Slack": {"configured": bool(settings.slack_bot_token), "icon": "slack"},
+        "iMessage": {"configured": True, "icon": "imessage"},
+    }
+
+    return templates.TemplateResponse("home.html", _ctx(request, user, "home", stats=stats, recent_posts=recent, channels=channels))
 
 
 @router.post("/generate", response_class=HTMLResponse)
@@ -162,6 +170,40 @@ async def generate(request: Request, url: str = Form(...), linkedin: str = Form(
         await log_audit("generate", platform=post.platform.value, user_id=user["id"], success=True, details=url)
 
     return templates.TemplateResponse("_generate_result.html", {"request": request, "posts": saved_posts})
+
+
+@router.post("/simulate-channel", response_class=HTMLResponse)
+async def simulate_channel(request: Request, channel: str = Form(...), url: str = Form(...)):
+    """Simulate a message arriving from a specific input channel."""
+    user = await _guard(request)
+    if not user:
+        return HTMLResponse("<p class='text-red-500 text-sm'>Not authenticated</p>", status_code=401)
+
+    from app.models.post import SocialPlatform
+    from app.pipeline import generate_posts_from_url
+
+    try:
+        result = await generate_posts_from_url(url, platforms=[SocialPlatform.LINKEDIN, SocialPlatform.X])
+    except Exception as e:
+        logger.exception("Simulate %s failed for %s", channel, url)
+        return templates.TemplateResponse("_simulate_result.html", {"request": request, "error": str(e), "channel": channel})
+
+    saved_posts = []
+    for post in result.posts:
+        post_id = await save_post(
+            source_url=result.source_url,
+            article_title=result.article_title,
+            platform=post.platform.value,
+            post_text=post.text,
+            hashtags=post.hashtags,
+            article_image=result.article_image,
+            user_id=user["id"],
+        )
+        saved = await get_post(post_id)
+        saved_posts.append(saved)
+    await log_audit(f"simulate_{channel}", user_id=user["id"], success=True, details=url)
+
+    return templates.TemplateResponse("_simulate_result.html", {"request": request, "posts": saved_posts, "channel": channel})
 
 
 # ── History ──────────────────────────────────────────────
@@ -301,12 +343,38 @@ async def settings_page(request: Request):
 
     cfg = settings
 
-    platforms_status = {
-        "Telegram": bool(cfg.telegram_bot_token),
-        "WhatsApp": bool(cfg.whatsapp_access_token),
-        "Slack": bool(cfg.slack_bot_token),
-        "iMessage": True,
-    }
+    base_url = str(request.base_url).rstrip("/")
+
+    channels = [
+        {
+            "name": "Telegram",
+            "configured": bool(cfg.telegram_bot_token),
+            "webhook_url": f"{base_url}/webhook/telegram",
+            "env_vars": ["TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET"],
+            "setup_hint": "Create a bot via @BotFather, then register the webhook URL with Telegram.",
+        },
+        {
+            "name": "WhatsApp",
+            "configured": bool(cfg.whatsapp_access_token),
+            "webhook_url": f"{base_url}/webhook/whatsapp",
+            "env_vars": ["WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_APP_SECRET"],
+            "setup_hint": "Create a Meta App, enable WhatsApp product, set this webhook URL in the dashboard.",
+        },
+        {
+            "name": "Slack",
+            "configured": bool(cfg.slack_bot_token),
+            "webhook_url": f"{base_url}/webhook/slack",
+            "env_vars": ["SLACK_BOT_TOKEN", "SLACK_SIGNING_SECRET"],
+            "setup_hint": "Create a Slack App, enable Event Subscriptions, set this as the Request URL.",
+        },
+        {
+            "name": "iMessage",
+            "configured": True,
+            "webhook_url": f"{base_url}/webhook/imessage",
+            "env_vars": ["PROXY_AUTH_TOKEN"],
+            "setup_hint": "Create an Apple Shortcut that POSTs URLs to this endpoint with a shared secret.",
+        },
+    ]
 
     proxy_reachable = False
     if cfg.proxy_base_url:
@@ -319,7 +387,7 @@ async def settings_page(request: Request):
 
     return templates.TemplateResponse(
         "settings.html",
-        _ctx(request, user, "settings", cfg=cfg, platforms=platforms_status, proxy_reachable=proxy_reachable),
+        _ctx(request, user, "settings", cfg=cfg, channels=channels, proxy_reachable=proxy_reachable),
     )
 
 
