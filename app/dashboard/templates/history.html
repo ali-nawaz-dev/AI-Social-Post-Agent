@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Post History{% endblock %}
+{% block heading %}Post History{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<form method="GET" action="/dashboard/history" class="bg-white rounded-xl border border-gray-200 p-4 mb-6">
+    <div class="flex flex-col sm:flex-row gap-3">
+        <input type="text" name="search" value="{{ search or '' }}" placeholder="Search by title or URL..."
+               class="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+        <select name="platform" class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            <option value="">All Platforms</option>
+            <option value="linkedin" {% if platform == 'linkedin' %}selected{% endif %}>LinkedIn</option>
+            <option value="x" {% if platform == 'x' %}selected{% endif %}>X / Twitter</option>
+        </select>
+        <select name="status" class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            <option value="">All Statuses</option>
+            <option value="draft" {% if status == 'draft' %}selected{% endif %}>Draft</option>
+            <option value="approved" {% if status == 'approved' %}selected{% endif %}>Approved</option>
+            <option value="published" {% if status == 'published' %}selected{% endif %}>Published</option>
+            <option value="failed" {% if status == 'failed' %}selected{% endif %}>Failed</option>
+        </select>
+        <button type="submit" class="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 transition">
+            Filter
+        </button>
+        {% if search or platform or status %}
+        <a href="/dashboard/history" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition text-center">
+            Clear
+        </a>
+        {% endif %}
+    </div>
+</form>
+
+<!-- Table -->
+<div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Article</th>
+                    {% if user.role == 'admin' %}
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
+                    {% endif %}
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Platform</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for post in posts %}
+                <tr class="hover:bg-gray-50 transition">
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-3">
+                            {% if post.article_image %}
+                            <img src="{{ post.article_image }}" alt="" class="w-10 h-10 rounded-lg object-cover flex-shrink-0">
+                            {% endif %}
+                            <div class="min-w-0">
+                                <p class="text-sm font-medium text-gray-900 truncate max-w-xs">{{ post.article_title or 'Untitled' }}</p>
+                                <p class="text-xs text-gray-400 truncate max-w-xs">{{ post.source_url }}</p>
+                            </div>
+                        </div>
+                    </td>
+                    {% if user.role == 'admin' %}
+                    <td class="px-6 py-4 text-sm text-gray-500">{{ post.user_id or 'system' }}</td>
+                    {% endif %}
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center gap-1 text-sm
+                            {% if post.platform == 'linkedin' %}text-blue-600{% else %}text-gray-700{% endif %}">
+                            {% if post.platform == 'linkedin' %}LinkedIn{% else %}X{% endif %}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center px-2 py-1 text-xs font-medium rounded-full
+                            {% if post.status == 'published' %}bg-green-100 text-green-700
+                            {% elif post.status == 'draft' %}bg-yellow-100 text-yellow-700
+                            {% elif post.status == 'approved' %}bg-blue-100 text-blue-700
+                            {% else %}bg-red-100 text-red-700{% endif %}">
+                            {{ post.status }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-gray-500 whitespace-nowrap">{{ post.created_at[:16] }}</td>
+                    <td class="px-6 py-4 text-right">
+                        <a href="/dashboard/preview/{{ post.id }}" class="text-sm text-indigo-600 hover:text-indigo-500 font-medium">
+                            View
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="px-6 py-12 text-center text-sm text-gray-400">
+                        No posts found matching your filters.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div class="px-6 py-3 border-t border-gray-200 flex items-center justify-between">
+        <p class="text-sm text-gray-500">Page {{ page }} of {{ total_pages }}</p>
+        <div class="flex gap-2">
+            {% if page > 1 %}
+            <a href="?page={{ page - 1 }}{% if search %}&search={{ search }}{% endif %}{% if platform %}&platform={{ platform }}{% endif %}{% if status %}&status={{ status }}{% endif %}"
+               class="rounded-lg border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50">Previous</a>
+            {% endif %}
+            {% if page < total_pages %}
+            <a href="?page={{ page + 1 }}{% if search %}&search={{ search }}{% endif %}{% if platform %}&platform={{ platform }}{% endif %}{% if status %}&status={{ status }}{% endif %}"
+               class="rounded-lg border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50">Next</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

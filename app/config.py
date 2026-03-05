@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     proxy_base_url: Optional[str] = None
     proxy_auth_token: Optional[str] = None
 
+    # Dashboard
+    db_path: str = "agent.db"
+    dashboard_secret_key: str = "change-me-in-production-use-a-random-string"
+
     # AWS
     aws_region: str = "us-east-1"
 

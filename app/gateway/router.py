@@ -8,8 +8,24 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.config import settings
+from app.db import log_audit, save_post
+from app.models.post import PostResult
 
 logger = logging.getLogger(__name__)
+
+
+async def _persist_result(result: PostResult) -> None:
+    """Save every generated post to the database."""
+    for post in result.posts:
+        await save_post(
+            source_url=result.source_url,
+            article_title=result.article_title,
+            platform=post.platform.value,
+            post_text=post.text,
+            hashtags=post.hashtags,
+            article_image=result.article_image,
+        )
+    await log_audit("generate_webhook", details=result.source_url, success=True)
 
 
 def register_routes(app: FastAPI) -> None:
@@ -32,6 +48,7 @@ def register_routes(app: FastAPI) -> None:
                 from app.pipeline import generate_posts_from_url
 
                 result = await generate_posts_from_url(url)
+                await _persist_result(result)
                 await messenger.send_reply(message.chat_id, result)
             else:
                 await messenger.send_text(
@@ -57,6 +74,7 @@ def register_routes(app: FastAPI) -> None:
                 from app.pipeline import generate_posts_from_url
 
                 result = await generate_posts_from_url(url)
+                await _persist_result(result)
                 await messenger.send_reply(message.chat_id, result)
             else:
                 await messenger.send_text(
@@ -96,6 +114,7 @@ def register_routes(app: FastAPI) -> None:
                 from app.pipeline import generate_posts_from_url
 
                 result = await generate_posts_from_url(url)
+                await _persist_result(result)
                 await messenger.send_reply(message.chat_id, result)
             else:
                 await messenger.send_text(
@@ -121,5 +140,6 @@ def register_routes(app: FastAPI) -> None:
                 from app.pipeline import generate_posts_from_url
 
                 result = await generate_posts_from_url(url)
+                await _persist_result(result)
                 await messenger.send_reply(message.chat_id, result)
         return JSONResponse({"ok": True})

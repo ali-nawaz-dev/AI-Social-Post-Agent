@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block heading %}Analytics{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Posts per day -->
+    <div class="bg-white rounded-xl border border-gray-200 p-6">
+        <h3 class="text-sm font-semibold text-gray-900 mb-4">Posts Generated (Last 30 Days)</h3>
+        <canvas id="chart-daily" height="200"></canvas>
+    </div>
+
+    <!-- Platform breakdown -->
+    <div class="bg-white rounded-xl border border-gray-200 p-6">
+        <h3 class="text-sm font-semibold text-gray-900 mb-4">Platform Breakdown</h3>
+        <canvas id="chart-platform" height="200"></canvas>
+    </div>
+
+    <!-- Status breakdown -->
+    <div class="bg-white rounded-xl border border-gray-200 p-6">
+        <h3 class="text-sm font-semibold text-gray-900 mb-4">Post Status Distribution</h3>
+        <canvas id="chart-status" height="200"></canvas>
+    </div>
+
+    <!-- Top domains -->
+    <div class="bg-white rounded-xl border border-gray-200 p-6">
+        <h3 class="text-sm font-semibold text-gray-900 mb-4">Top Source Domains</h3>
+        <canvas id="chart-domains" height="200"></canvas>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const COLORS = {
+    indigo: 'rgb(79, 70, 229)',
+    blue: 'rgb(59, 130, 246)',
+    green: 'rgb(34, 197, 94)',
+    yellow: 'rgb(234, 179, 8)',
+    red: 'rgb(239, 68, 68)',
+    purple: 'rgb(168, 85, 247)',
+    gray: 'rgb(107, 114, 128)',
+};
+
+const daily = {{ daily_json | safe }};
+new Chart(document.getElementById('chart-daily'), {
+    type: 'bar',
+    data: {
+        labels: daily.map(d => d.day),
+        datasets: [{
+            label: 'Posts',
+            data: daily.map(d => d.count),
+            backgroundColor: COLORS.indigo,
+            borderRadius: 4,
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1 } },
+            x: { ticks: { maxRotation: 45 } }
+        }
+    }
+});
+
+const platforms = {{ platform_json | safe }};
+new Chart(document.getElementById('chart-platform'), {
+    type: 'pie',
+    data: {
+        labels: platforms.map(p => p.platform),
+        datasets: [{
+            data: platforms.map(p => p.count),
+            backgroundColor: [COLORS.blue, COLORS.gray, COLORS.purple, COLORS.green],
+        }]
+    },
+    options: { responsive: true }
+});
+
+const statuses = {{ status_json | safe }};
+const statusColors = {
+    draft: COLORS.yellow,
+    approved: COLORS.blue,
+    published: COLORS.green,
+    failed: COLORS.red,
+    cancelled: COLORS.gray,
+};
+new Chart(document.getElementById('chart-status'), {
+    type: 'doughnut',
+    data: {
+        labels: statuses.map(s => s.status),
+        datasets: [{
+            data: statuses.map(s => s.count),
+            backgroundColor: statuses.map(s => statusColors[s.status] || COLORS.gray),
+        }]
+    },
+    options: { responsive: true }
+});
+
+const domains = {{ domains_json | safe }};
+new Chart(document.getElementById('chart-domains'), {
+    type: 'bar',
+    data: {
+        labels: domains.map(d => d.domain),
+        datasets: [{
+            label: 'Posts',
+            data: domains.map(d => d.count),
+            backgroundColor: COLORS.purple,
+            borderRadius: 4,
+        }]
+    },
+    options: {
+        indexAxis: 'y',
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
+    }
+});
+</script>
+{% endblock %}

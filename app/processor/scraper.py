@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import logging
+import ssl
 from typing import Optional
 
+import certifi
 import httpx
 import trafilatura
 from bs4 import BeautifulSoup
@@ -16,7 +18,22 @@ _HEADERS = {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Accept-Encoding": "gzip, deflate, br",
+    "Cache-Control": "no-cache",
+    "Pragma": "no-cache",
+    "Sec-Ch-Ua": '"Not A(Brand";v="8", "Chromium";v="131", "Google Chrome";v="131"',
+    "Sec-Ch-Ua-Mobile": "?0",
+    "Sec-Ch-Ua-Platform": '"macOS"',
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "none",
+    "Sec-Fetch-User": "?1",
+    "Upgrade-Insecure-Requests": "1",
 }
+
+_SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
 
 async def scrape_url(url: str, max_retries: int = 3) -> ArticleContent:
@@ -26,22 +43,42 @@ async def scrape_url(url: str, max_retries: int = 3) -> ArticleContent:
 
 
 async def _fetch_with_retry(url: str, max_retries: int) -> str:
-    """Fetch URL with exponential backoff retry."""
+    """Fetch URL with exponential backoff retry and trafilatura fallback."""
     import asyncio
 
+    last_error: Exception | None = None
     for attempt in range(max_retries):
         try:
-            async with httpx.AsyncClient(headers=_HEADERS, follow_redirects=True, timeout=20) as client:
+            async with httpx.AsyncClient(
+                headers=_HEADERS,
+                follow_redirects=True,
+                timeout=20,
+                verify=_SSL_CONTEXT,
+                http2=True,
+            ) as client:
                 resp = await client.get(url)
                 resp.raise_for_status()
                 return resp.text
         except (httpx.HTTPStatusError, httpx.ConnectError, httpx.TimeoutException) as e:
+            last_error = e
+            if isinstance(e, httpx.HTTPStatusError) and e.response.status_code in (403, 406):
+                logger.info("Got %s from httpx, falling back to trafilatura downloader", e.response.status_code)
+                break
             if attempt == max_retries - 1:
-                raise
+                break
             wait = 2 ** attempt
             logger.warning("Scrape attempt %d failed (%s), retrying in %ds...", attempt + 1, e, wait)
             await asyncio.sleep(wait)
-    raise RuntimeError("Unreachable")  # pragma: no cover
+
+    # Fallback: trafilatura has its own fetcher with different fingerprinting
+    logger.info("Trying trafilatura fetch for %s", url)
+    downloaded = trafilatura.fetch_url(url)
+    if downloaded:
+        return downloaded
+
+    if last_error:
+        raise last_error
+    raise RuntimeError(f"Could not fetch {url}")
 
 
 def _parse_html(url: str, html: str) -> ArticleContent:

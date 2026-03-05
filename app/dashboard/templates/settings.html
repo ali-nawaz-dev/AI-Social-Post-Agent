@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block heading %}Settings{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl space-y-6">
+
+    <!-- LLM Provider -->
+    <div class="bg-white rounded-xl border border-gray-200 p-6">
+        <h3 class="text-base font-semibold text-gray-900 mb-4">LLM Provider</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="border rounded-lg p-4 {% if cfg.llm_provider == 'openai' %}border-indigo-500 bg-indigo-50{% else %}border-gray-200{% endif %}">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-medium text-gray-900">OpenAI</span>
+                    {% if cfg.llm_provider == 'openai' %}
+                    <span class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full bg-indigo-100 text-indigo-700">Active</span>
+                    {% endif %}
+                </div>
+                <p class="text-xs text-gray-500">Model: {{ cfg.openai_model }}</p>
+                <p class="text-xs mt-1 {% if cfg.openai_api_key %}text-green-600{% else %}text-red-500{% endif %}">
+                    API Key: {% if cfg.openai_api_key %}{{ cfg.openai_api_key[:8] }}...{{ cfg.openai_api_key[-4:] }}{% else %}Not configured{% endif %}
+                </p>
+            </div>
+            <div class="border rounded-lg p-4 {% if cfg.llm_provider == 'anthropic' %}border-indigo-500 bg-indigo-50{% else %}border-gray-200{% endif %}">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-medium text-gray-900">Anthropic</span>
+                    {% if cfg.llm_provider == 'anthropic' %}
+                    <span class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full bg-indigo-100 text-indigo-700">Active</span>
+                    {% endif %}
+                </div>
+                <p class="text-xs text-gray-500">Model: {{ cfg.anthropic_model }}</p>
+                <p class="text-xs mt-1 {% if cfg.anthropic_api_key %}text-green-600{% else %}text-red-500{% endif %}">
+                    API Key: {% if cfg.anthropic_api_key %}{{ cfg.anthropic_api_key[:8] }}...{{ cfg.anthropic_api_key[-4:] }}{% else %}Not configured{% endif %}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Messaging Platforms -->
+    <div class="bg-white rounded-xl border border-gray-200 p-6">
+        <h3 class="text-base font-semibold text-gray-900 mb-4">Messaging Platforms</h3>
+        <div class="space-y-3">
+            {% for name, configured in platforms.items() %}
+            <div class="flex items-center justify-between py-2">
+                <span class="text-sm text-gray-700 capitalize">{{ name }}</span>
+                {% if configured %}
+                <span class="inline-flex items-center gap-1.5 text-xs font-medium text-green-700">
+                    <span class="w-2 h-2 rounded-full bg-green-500"></span> Configured
+                </span>
+                {% else %}
+                <span class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-400">
+                    <span class="w-2 h-2 rounded-full bg-gray-300"></span> Not configured
+                </span>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Local Auth Proxy -->
+    <div class="bg-white rounded-xl border border-gray-200 p-6">
+        <h3 class="text-base font-semibold text-gray-900 mb-4">Local Auth Proxy</h3>
+        <div class="flex items-center justify-between py-2">
+            <div>
+                <p class="text-sm text-gray-700">Proxy URL</p>
+                <p class="text-xs text-gray-400 mt-0.5">{{ cfg.proxy_url or 'Not configured' }}</p>
+            </div>
+            {% if proxy_reachable %}
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium text-green-700">
+                <span class="w-2 h-2 rounded-full bg-green-500"></span> Reachable
+            </span>
+            {% else %}
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium text-red-500">
+                <span class="w-2 h-2 rounded-full bg-red-500"></span> Unreachable
+            </span>
+            {% endif %}
+        </div>
+    </div>
+
+    <p class="text-xs text-gray-400">
+        Settings are managed via environment variables. Update your <code class="bg-gray-100 px-1 py-0.5 rounded">.env</code> file and restart the server to apply changes.
+    </p>
+</div>
+{% endblock %}
