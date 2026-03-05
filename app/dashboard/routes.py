@@ -121,14 +121,7 @@ async def home(request: Request):
 
     stats = {"today": today, "week": week, "published": published, "success_rate": success_rate}
 
-    channels = {
-        "WhatsApp": {"configured": bool(settings.whatsapp_access_token), "icon": "whatsapp"},
-        "Telegram": {"configured": bool(settings.telegram_bot_token), "icon": "telegram"},
-        "Slack": {"configured": bool(settings.slack_bot_token), "icon": "slack"},
-        "iMessage": {"configured": True, "icon": "imessage"},
-    }
-
-    return templates.TemplateResponse("home.html", _ctx(request, user, "home", stats=stats, recent_posts=recent, channels=channels))
+    return templates.TemplateResponse("home.html", _ctx(request, user, "home", stats=stats, recent_posts=recent))
 
 
 @router.post("/generate", response_class=HTMLResponse)

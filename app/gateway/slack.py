@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import logging
 import time
 from datetime import datetime, timezone
@@ -63,15 +64,52 @@ class SlackMessenger(BaseMessenger):
             ),
         )
 
-    async def send_reply(self, chat_id: str, result: PostResult) -> None:
-        for post in result.posts:
-            blocks = self._format_blocks(post)
+    async def send_reply(self, chat_id: str, result: PostResult, post_ids: list[int] | None = None) -> None:
+        for i, post in enumerate(result.posts):
+            pid = post_ids[i] if post_ids and i < len(post_ids) else None
+            blocks = self._format_blocks(post, pid)
             await self._post_message(chat_id, blocks=blocks)
+
+    async def handle_callback(self, payload: dict) -> dict | None:
+        """Handle Slack block_actions interaction."""
+        actions = payload.get("actions", [])
+        if not actions:
+            return None
+
+        action = actions[0]
+        action_id = action.get("action_id", "")
+        channel = payload.get("channel", {}).get("id", "")
+        message_ts = payload.get("message", {}).get("ts", "")
+
+        parts = action_id.split(":")
+        if len(parts) != 2:
+            return None
+
+        act, post_id_str = parts
+        try:
+            post_id = int(post_id_str)
+        except ValueError:
+            return None
+
+        return {
+            "action": act,
+            "post_id": post_id,
+            "chat_id": channel,
+            "message_ts": message_ts,
+            "response_url": payload.get("response_url"),
+        }
 
     async def send_text(self, chat_id: str, text: str) -> None:
         await self._post_message(chat_id, text=text)
 
-    def _format_blocks(self, post) -> list[dict]:
+    async def update_message(self, channel: str, ts: str, text: str) -> None:
+        """Update an existing Slack message (e.g. to remove buttons)."""
+        headers = {"Authorization": f"Bearer {self._bot_token}"}
+        payload = {"channel": channel, "ts": ts, "text": text, "blocks": []}
+        async with httpx.AsyncClient(timeout=10) as client:
+            await client.post(f"{_API_BASE}/chat.update", json=payload, headers=headers)
+
+    def _format_blocks(self, post, post_id: int | None = None) -> list[dict]:
         header_text = f"*{post.platform.value.upper()} POST*"
         if post.is_thread and post.thread_parts:
             body = "\n\n".join(post.thread_parts)
@@ -94,6 +132,26 @@ class SlackMessenger(BaseMessenger):
                     "alt_text": "Article image",
                 }
             )
+
+        if post_id is not None:
+            blocks.append({
+                "type": "actions",
+                "elements": [
+                    {
+                        "type": "button",
+                        "text": {"type": "plain_text", "text": f"Publish to {post.platform.value.capitalize()}"},
+                        "style": "primary",
+                        "action_id": f"publish:{post_id}",
+                    },
+                    {
+                        "type": "button",
+                        "text": {"type": "plain_text", "text": "Cancel"},
+                        "style": "danger",
+                        "action_id": f"cancel:{post_id}",
+                    },
+                ],
+            })
+
         return blocks
 
     async def _post_message(

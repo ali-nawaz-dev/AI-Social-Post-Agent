@@ -22,6 +22,14 @@ class BaseMessenger(ABC):
         ...
 
     @abstractmethod
-    async def send_reply(self, chat_id: str, result: PostResult) -> None:
-        """Send a generated post result back to the user."""
+    async def send_reply(self, chat_id: str, result: PostResult, post_ids: list[int] | None = None) -> None:
+        """Send a generated post result back to the user with optional approve buttons."""
         ...
+
+    async def send_text(self, chat_id: str, text: str) -> None:
+        """Send a plain text message."""
+        ...
+
+    async def handle_callback(self, payload: dict) -> dict | None:
+        """Handle an interactive callback (button press). Returns action info or None."""
+        return None
