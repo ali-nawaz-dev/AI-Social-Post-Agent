@@ -24,6 +24,11 @@ class PublishRequest(BaseModel):
     image_url: Optional[str] = None
     is_thread: bool = False
     thread_parts: list[str] = []
+    content_format: str = "text_image"
+    source_url: Optional[str] = None
+    article_title: Optional[str] = None
+    slide_images: list[str] = []
+    video_url: Optional[str] = None
 
 
 class PublishResponse(BaseModel):

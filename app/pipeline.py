@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 from app.llm.factory import get_llm_provider
+from app.llm.model_selector import get_model_for_format
 from app.media.generator import generate_image_for_article
 from app.media.slides import generate_slides
 from app.models.post import ContentFormat, PostResult, SocialPlatform
@@ -57,6 +58,7 @@ async def generate_posts_from_url(
     platforms: list[SocialPlatform] | None = None,
     content_format: ContentFormat = ContentFormat.TEXT_IMAGE,
     generate_image: bool = False,
+    model_override: str | None = None,
 ) -> PostResult:
     """End-to-end pipeline: scrape a URL, generate posts for each platform."""
     if platforms is None:
@@ -87,10 +89,17 @@ async def generate_posts_from_url(
             )
             content_format = ContentFormat.TEXT_IMAGE
 
-    llm = get_llm_provider()
+    if model_override:
+        selected_model = model_override
+        logger.info("User override model: %s (format=%s)", selected_model, content_format.value)
+    else:
+        selected_model = get_model_for_format(content_format)
+        logger.info("Auto-selected model for %s: %s", content_format.value, selected_model)
+    llm = get_llm_provider(model=selected_model)
+
     posts = []
     for platform in platforms:
-        logger.info("Generating %s post (format=%s)...", platform.value, content_format.value)
+        logger.info("Generating %s post (format=%s, model=%s)...", platform.value, content_format.value, selected_model)
         post = await llm.generate_post(platform, article, content_format)
         post.image_url = article_image
         post.generated_image_url = generated_image

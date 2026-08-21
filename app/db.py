@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS post_history (
     video_url TEXT,
     status TEXT NOT NULL DEFAULT 'draft',
     publish_url TEXT,
+    publish_error TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
@@ -77,6 +78,7 @@ async def init_db() -> None:
             "content_format": "ALTER TABLE post_history ADD COLUMN content_format TEXT NOT NULL DEFAULT 'text_image'",
             "slide_images": "ALTER TABLE post_history ADD COLUMN slide_images TEXT NOT NULL DEFAULT '[]'",
             "video_url": "ALTER TABLE post_history ADD COLUMN video_url TEXT",
+            "publish_error": "ALTER TABLE post_history ADD COLUMN publish_error TEXT",
         }
         for col, sql in migrations.items():
             if col not in columns:
@@ -183,12 +185,17 @@ async def get_post(post_id: int) -> Optional[dict]:
         await db.close()
 
 
-async def update_post_status(post_id: int, status: str, publish_url: str | None = None) -> None:
+async def update_post_status(
+    post_id: int,
+    status: str,
+    publish_url: str | None = None,
+    error: str | None = None,
+) -> None:
     db = await get_db()
     try:
         await db.execute(
-            "UPDATE post_history SET status = ?, publish_url = ? WHERE id = ?",
-            (status, publish_url, post_id),
+            "UPDATE post_history SET status = ?, publish_url = ?, publish_error = ? WHERE id = ?",
+            (status, publish_url, error, post_id),
         )
         await db.commit()
     finally:

@@ -47,24 +47,36 @@ async def _handle_publish_action(action: str, post_id: int, chat_id: str, messen
         return "Post cancelled."
 
     if action == "publish":
-        from app.models.post import GeneratedPost, SocialPlatform
+        from app.models.post import ContentFormat, GeneratedPost, SocialPlatform
         from app.publisher.proxy_client import send_publish_request
+
+        try:
+            fmt = ContentFormat(post.get("content_format", "text_image"))
+        except ValueError:
+            fmt = ContentFormat.TEXT_IMAGE
 
         generated = GeneratedPost(
             platform=SocialPlatform(post["platform"]),
+            content_format=fmt,
             text=post["post_text"],
-            hashtags=post["hashtags"],
+            hashtags=post.get("hashtags", []),
             image_url=post.get("article_image"),
+            slide_images=post.get("slide_images", []),
+            video_url=post.get("video_url"),
         )
 
-        pub_result = await send_publish_request(generated)
+        pub_result = await send_publish_request(
+            generated,
+            source_url=post.get("source_url"),
+            article_title=post.get("article_title"),
+        )
         if pub_result.success:
             await update_post_status(post_id, "published", publish_url=pub_result.post_url)
             await log_audit("publish_chat", platform=post["platform"], success=True, details=pub_result.post_url)
             url_msg = f"\n{pub_result.post_url}" if pub_result.post_url else ""
             return f"Published to {post['platform'].capitalize()}!{url_msg}"
         else:
-            await update_post_status(post_id, "failed")
+            await update_post_status(post_id, "failed", error=pub_result.error)
             await log_audit("publish_chat", platform=post["platform"], success=False, details=pub_result.error)
             return f"Publish failed: {pub_result.error}"
 

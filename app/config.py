@@ -26,6 +26,16 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4o"
     anthropic_model: str = "claude-sonnet-4-20250514"
 
+    # Per-format model overrides (optional — defaults to smart selection)
+    openai_model_text_only: str = "gpt-4o-mini"
+    openai_model_text_image: str = "gpt-4o"
+    openai_model_text_video: str = "gpt-4o"
+    openai_model_slides: str = "gpt-4o"
+    anthropic_model_text_only: str = "claude-haiku-3-20250331"
+    anthropic_model_text_image: str = "claude-sonnet-4-20250514"
+    anthropic_model_text_video: str = "claude-sonnet-4-20250514"
+    anthropic_model_slides: str = "claude-sonnet-4-20250514"
+
     # Image generation
     image_provider: ImageProvider = ImageProvider.OPENAI
     stability_api_key: Optional[str] = None

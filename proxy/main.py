@@ -84,21 +84,39 @@ async def twitter_callback(code: str, state: str) -> dict:
 async def publish(request: Request) -> dict:
     """Receive a publish request from the cloud service and post to the target platform."""
     body = await request.json()
-    platform = body.get("platform")
+    platform = body.get("platform", "")
     text = body.get("text", "")
     hashtags = body.get("hashtags", [])
     image_url = body.get("image_url")
     is_thread = body.get("is_thread", False)
     thread_parts = body.get("thread_parts", [])
     request_id = body.get("request_id", "")
+    content_format = body.get("content_format", "text_image")
+    source_url = body.get("source_url")
+    article_title = body.get("article_title")
+    slide_images = body.get("slide_images", [])
+    video_url = body.get("video_url")
 
     full_text = text
     if hashtags:
         full_text += "\n\n" + " ".join(hashtags)
 
+    logger.info(
+        "Publish request: platform=%s format=%s request_id=%s",
+        platform, content_format, request_id,
+    )
+
     try:
         if platform == "linkedin":
-            result = await post_to_linkedin(full_text, image_url=image_url)
+            result = await post_to_linkedin(
+                full_text,
+                image_url=image_url,
+                content_format=content_format,
+                source_url=source_url,
+                article_title=article_title,
+                slide_images=slide_images,
+                video_url=video_url,
+            )
             post_url = result.get("post_url")
         elif platform == "x":
             if is_thread and thread_parts:

@@ -8,6 +8,44 @@
 
 {% block content %}
 <div class="max-w-3xl mx-auto">
+
+    <!-- Published success banner -->
+    {% if post.status == 'published' %}
+    <div class="mb-6 rounded-xl border border-green-200 bg-green-50 p-4 flex items-start gap-3">
+        <svg class="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div>
+            <p class="text-sm font-semibold text-green-800">Published successfully</p>
+            {% if post.publish_url %}
+            <a href="{{ post.publish_url }}" target="_blank" rel="noopener" class="text-sm text-green-600 hover:underline mt-1 inline-flex items-center gap-1">
+                View live post
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Failed error banner -->
+    {% if post.status == 'failed' %}
+    <div class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 flex items-start gap-3">
+        <svg class="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div class="flex-1">
+            <p class="text-sm font-semibold text-red-800">Publishing failed</p>
+            {% if post.publish_error %}
+            <p class="text-sm text-red-600 mt-1">{{ post.publish_error }}</p>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Cancelled banner -->
+    {% if post.status == 'cancelled' %}
+    <div class="mb-6 rounded-xl border border-gray-200 bg-gray-50 p-4 flex items-start gap-3">
+        <svg class="w-5 h-5 text-gray-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
+        <p class="text-sm font-medium text-gray-600">This post was cancelled.</p>
+    </div>
+    {% endif %}
+
     <!-- Article info -->
     <div class="bg-white rounded-xl border border-gray-200 p-6 mb-6">
         <div class="flex items-start gap-4">
@@ -23,14 +61,11 @@
                     <span class="inline-flex items-center px-2 py-1 text-xs font-medium rounded-full
                         {% if post.status == 'published' %}bg-green-100 text-green-700
                         {% elif post.status == 'draft' %}bg-yellow-100 text-yellow-700
-                        {% elif post.status == 'approved' %}bg-blue-100 text-blue-700
-                        {% else %}bg-red-100 text-red-700{% endif %}">
+                        {% elif post.status == 'failed' %}bg-red-100 text-red-700
+                        {% else %}bg-gray-100 text-gray-600{% endif %}">
                         {{ post.status }}
                     </span>
                     <span class="text-xs text-gray-400">{{ post.created_at[:16] }}</span>
-                    {% if post.publish_url %}
-                    <a href="{{ post.publish_url }}" target="_blank" rel="noopener" class="text-xs text-green-600 hover:underline">View published &rarr;</a>
-                    {% endif %}
                 </div>
             </div>
         </div>
@@ -59,7 +94,7 @@
                     {{ fmt | replace('_', ' ') | title }}
                 </span>
             </div>
-            {% if post.status == 'draft' %}
+            {% if post.status in ('draft', 'failed') %}
             <button @click="editing = !editing" class="text-sm text-gray-500 hover:text-gray-700 font-medium" x-text="editing ? 'Cancel Edit' : 'Edit'"></button>
             {% endif %}
         </div>
@@ -110,10 +145,29 @@
 
     <!-- Actions -->
     {% if post.status == 'draft' %}
-    <div class="flex items-center gap-3">
-        <form method="POST" action="/dashboard/preview/{{ post.id }}/approve">
-            <button type="submit" class="rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-500 transition">
-                Approve &amp; Publish
+    <div class="flex items-center gap-3" x-data="{ publishing: false }">
+        <form method="POST" action="/dashboard/preview/{{ post.id }}/approve" @submit="publishing = true">
+            <button type="submit" :disabled="publishing"
+                    class="inline-flex items-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-500 disabled:opacity-60 disabled:cursor-not-allowed transition">
+                <svg x-show="publishing" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                <span x-text="publishing ? 'Publishing...' : 'Approve & Publish'"></span>
+            </button>
+        </form>
+        <form method="POST" action="/dashboard/preview/{{ post.id }}/cancel">
+            <button type="submit" :disabled="publishing" class="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60 transition">
+                Cancel
+            </button>
+        </form>
+    </div>
+    {% endif %}
+
+    {% if post.status == 'failed' %}
+    <div class="flex items-center gap-3" x-data="{ publishing: false }">
+        <form method="POST" action="/dashboard/preview/{{ post.id }}/approve" @submit="publishing = true">
+            <button type="submit" :disabled="publishing"
+                    class="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-500 disabled:opacity-60 disabled:cursor-not-allowed transition">
+                <svg x-show="publishing" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                <span x-text="publishing ? 'Retrying...' : 'Retry Publish'"></span>
             </button>
         </form>
         <form method="POST" action="/dashboard/preview/{{ post.id }}/cancel">

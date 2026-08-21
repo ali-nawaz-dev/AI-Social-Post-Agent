@@ -55,6 +55,7 @@ class TestRequest(BaseModel):
     platforms: Optional[list[str]] = None
     content_format: str = "text_image"
     generate_image: bool = False
+    model_override: Optional[str] = None
 
 
 @app.post("/test")
@@ -80,7 +81,8 @@ async def test_generate(req: TestRequest):
 
     try:
         result = await generate_posts_from_url(
-            req.url, platforms=platforms, content_format=fmt, generate_image=req.generate_image
+            req.url, platforms=platforms, content_format=fmt,
+            generate_image=req.generate_image, model_override=req.model_override,
         )
     except Exception as e:
         logger = logging.getLogger(__name__)

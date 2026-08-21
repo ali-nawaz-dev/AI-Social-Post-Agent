@@ -11,11 +11,12 @@ logger = logging.getLogger(__name__)
 
 
 class AnthropicProvider(BaseLLMProvider):
-    def __init__(self) -> None:
+    def __init__(self, model: str | None = None) -> None:
         self._client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
-        self._model = settings.anthropic_model
+        self._model = model or settings.anthropic_model
 
     async def generate(self, prompt: str) -> str:
+        logger.info("Anthropic request using model=%s", self._model)
         response = await self._client.messages.create(
             model=self._model,
             max_tokens=1024,

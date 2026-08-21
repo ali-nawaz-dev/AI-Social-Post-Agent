@@ -39,39 +39,133 @@
                 <input type="checkbox" name="x" checked class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"> X / Twitter
             </label>
         </div>
-        <div class="flex flex-wrap items-center gap-4">
-            <p class="text-sm font-medium text-gray-700">Format:</p>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 flex-1" x-data="{ format: 'text_image' }">
-                <label class="relative cursor-pointer">
-                    <input type="radio" name="content_format" value="text_only" x-model="format" class="peer sr-only">
-                    <div class="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 transition">
-                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/></svg>
-                        Text Only
-                    </div>
-                </label>
-                <label class="relative cursor-pointer">
-                    <input type="radio" name="content_format" value="text_image" x-model="format" class="peer sr-only">
-                    <div class="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 transition">
-                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                        Text + Image
-                    </div>
-                </label>
-                <label class="relative cursor-pointer">
-                    <input type="radio" name="content_format" value="text_video" x-model="format" class="peer sr-only">
-                    <div class="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 transition">
-                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                        Text + Video
-                    </div>
-                </label>
-                <label class="relative cursor-pointer">
-                    <input type="radio" name="content_format" value="slides" x-model="format" class="peer sr-only">
-                    <div class="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 transition">
-                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                        Slides
-                    </div>
-                </label>
+        <script>
+            function modelSelector() {
+                return {
+                    format: 'text_image',
+                    mode: 'auto',
+                    manualModel: '',
+                    recommendations: {{ model_recommendations | tojson }},
+                    catalog: {{ model_catalog | tojson }},
+                    provider: '{{ active_provider }}',
+                    autoModel: '',
+                    autoReason: '',
+                    init() { this.updateAuto(); },
+                    updateAuto() {
+                        let rec = this.recommendations[this.format];
+                        if (rec && rec[this.provider]) {
+                            this.autoModel = rec[this.provider].model;
+                            this.autoReason = rec[this.provider].reason;
+                        }
+                        if (this.mode === 'auto') this.manualModel = '';
+                    },
+                    get effectiveModel() {
+                        return this.mode === 'manual' && this.manualModel ? this.manualModel : '';
+                    },
+                    get providerModels() {
+                        return this.catalog[this.provider] || [];
+                    },
+                    tierColor(tier) {
+                        const map = { economy: 'bg-gray-100 text-gray-600', fast: 'bg-emerald-100 text-emerald-700', standard: 'bg-blue-100 text-blue-700', premium: 'bg-amber-100 text-amber-700' };
+                        return map[tier] || 'bg-gray-100 text-gray-600';
+                    }
+                }
+            }
+        </script>
+        <div class="space-y-3" x-data="modelSelector()">
+            <!-- Format selector -->
+            <div class="flex flex-wrap items-center gap-4">
+                <p class="text-sm font-medium text-gray-700">Format:</p>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 flex-1">
+                    <label class="relative cursor-pointer">
+                        <input type="radio" name="content_format" value="text_only" x-model="format" @change="updateAuto()" class="peer sr-only">
+                        <div class="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 transition">
+                            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/></svg>
+                            Text Only
+                        </div>
+                    </label>
+                    <label class="relative cursor-pointer">
+                        <input type="radio" name="content_format" value="text_image" x-model="format" @change="updateAuto()" class="peer sr-only">
+                        <div class="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 transition">
+                            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            Text + Image
+                        </div>
+                    </label>
+                    <label class="relative cursor-pointer">
+                        <input type="radio" name="content_format" value="text_video" x-model="format" @change="updateAuto()" class="peer sr-only">
+                        <div class="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 transition">
+                            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                            Text + Video
+                        </div>
+                    </label>
+                    <label class="relative cursor-pointer">
+                        <input type="radio" name="content_format" value="slides" x-model="format" @change="updateAuto()" class="peer sr-only">
+                        <div class="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 transition">
+                            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                            Slides
+                        </div>
+                    </label>
+                </div>
             </div>
-            <div class="sm:ml-auto">
+
+            <!-- Model selection: Auto vs Manual -->
+            <div class="flex flex-wrap items-center gap-4">
+                <p class="text-sm font-medium text-gray-700">Model:</p>
+                <div class="flex gap-2">
+                    <label class="relative cursor-pointer">
+                        <input type="radio" value="auto" x-model="mode" class="peer sr-only">
+                        <div class="flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 transition">
+                            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                            Auto (recommended)
+                        </div>
+                    </label>
+                    <label class="relative cursor-pointer">
+                        <input type="radio" value="manual" x-model="mode" class="peer sr-only">
+                        <div class="flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 transition">
+                            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                            Choose manually
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Auto mode hint -->
+            <div x-show="mode === 'auto'" x-transition class="flex items-center gap-2 px-3 py-2 bg-slate-50 rounded-lg border border-slate-200">
+                <svg class="w-4 h-4 text-indigo-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                <p class="text-xs text-slate-500">
+                    <span class="font-medium text-slate-700">Auto-selected:</span>
+                    <span class="font-mono text-indigo-600" x-text="autoModel"></span>
+                    <span class="text-slate-400">—</span>
+                    <span x-text="autoReason"></span>
+                </p>
+            </div>
+
+            <!-- Manual mode dropdown -->
+            <div x-show="mode === 'manual'" x-transition class="space-y-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                    <template x-for="m in providerModels" :key="m.id">
+                        <label class="relative cursor-pointer">
+                            <input type="radio" :value="m.id" x-model="manualModel" class="peer sr-only">
+                            <div class="rounded-lg border border-gray-200 px-3 py-2.5 text-sm peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:ring-1 peer-checked:ring-indigo-500 transition hover:bg-gray-50">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-medium text-gray-800" x-text="m.label"></span>
+                                    <span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-full" :class="tierColor(m.tier)" x-text="m.tier"></span>
+                                </div>
+                                <p class="text-xs text-gray-400 mt-0.5" x-text="m.note"></p>
+                            </div>
+                        </label>
+                    </template>
+                </div>
+                <p class="text-xs text-amber-600" x-show="manualModel && manualModel !== autoModel">
+                    <svg class="w-3.5 h-3.5 inline -mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
+                    Overriding auto-recommended <span class="font-mono" x-text="autoModel"></span>. Cost and quality may differ.
+                </p>
+            </div>
+
+            <!-- Hidden input to send the chosen model -->
+            <input type="hidden" name="model_override" :value="effectiveModel">
+
+            <div class="flex justify-end">
                 <button type="submit"
                         class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 transition">
                     <svg id="gen-spinner" class="htmx-indicator animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>

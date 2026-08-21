@@ -26,6 +26,11 @@ def main() -> None:
         default="text_image",
         help="Content format/style (default: text_image)",
     )
+    parser.add_argument(
+        "--model",
+        default=None,
+        help="Override the auto-selected LLM model (e.g. gpt-4o-mini, claude-3-opus-20240229)",
+    )
     parser.add_argument("-v", "--verbose", action="store_true", help="Enable debug logging")
     args = parser.parse_args()
 
@@ -40,7 +45,9 @@ def main() -> None:
     content_format = ContentFormat(args.format)
 
     try:
-        result = asyncio.run(generate_posts_from_url(args.url, platforms, content_format=content_format))
+        result = asyncio.run(generate_posts_from_url(
+            args.url, platforms, content_format=content_format, model_override=args.model,
+        ))
     except Exception as e:
         logging.error("Pipeline failed: %s", e)
         sys.exit(1)

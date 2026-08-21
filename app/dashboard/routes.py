@@ -121,7 +121,19 @@ async def home(request: Request):
 
     stats = {"today": today, "week": week, "published": published, "success_rate": success_rate}
 
-    return templates.TemplateResponse("home.html", _ctx(request, user, "home", stats=stats, recent_posts=recent))
+    from app.llm.model_selector import get_all_recommendations, get_available_models
+
+    return templates.TemplateResponse(
+        "home.html",
+        _ctx(
+            request, user, "home",
+            stats=stats,
+            recent_posts=recent,
+            model_recommendations=get_all_recommendations(),
+            model_catalog=get_available_models(),
+            active_provider=settings.llm_provider.value,
+        ),
+    )
 
 
 @router.post("/generate", response_class=HTMLResponse)
@@ -131,6 +143,7 @@ async def generate(
     linkedin: str = Form(None),
     x: str = Form(None),
     content_format: str = Form("text_image"),
+    model_override: str = Form(""),
 ):
     user = await _guard(request)
     if not user:
@@ -152,8 +165,10 @@ async def generate(
     except ValueError:
         fmt = ContentFormat.TEXT_IMAGE
 
+    model = model_override.strip() if model_override else None
+
     try:
-        result = await generate_posts_from_url(url, platforms=platforms, content_format=fmt)
+        result = await generate_posts_from_url(url, platforms=platforms, content_format=fmt, model_override=model)
     except Exception as e:
         logger.exception("Generate failed for %s", url)
         return templates.TemplateResponse("_generate_result.html", {"request": request, "error": str(e)})
@@ -279,22 +294,34 @@ async def preview_approve(request: Request, post_id: int):
     if not post:
         return _redirect("/dashboard/history")
 
-    from app.models.post import GeneratedPost, SocialPlatform
+    from app.models.post import ContentFormat, GeneratedPost, SocialPlatform
     from app.publisher.proxy_client import send_publish_request
+
+    try:
+        fmt = ContentFormat(post.get("content_format", "text_image"))
+    except ValueError:
+        fmt = ContentFormat.TEXT_IMAGE
 
     generated = GeneratedPost(
         platform=SocialPlatform(post["platform"]),
+        content_format=fmt,
         text=post["post_text"],
-        hashtags=post["hashtags"],
+        hashtags=post.get("hashtags", []),
         image_url=post.get("article_image"),
+        slide_images=post.get("slide_images", []),
+        video_url=post.get("video_url"),
     )
 
-    result = await send_publish_request(generated)
+    result = await send_publish_request(
+        generated,
+        source_url=post.get("source_url"),
+        article_title=post.get("article_title"),
+    )
     if result.success:
         await update_post_status(post_id, "published", publish_url=result.post_url)
         await log_audit("publish", platform=post["platform"], user_id=user["id"], success=True, details=result.post_url)
     else:
-        await update_post_status(post_id, "failed")
+        await update_post_status(post_id, "failed", error=result.error)
         await log_audit("publish", platform=post["platform"], user_id=user["id"], success=False, details=result.error)
 
     return _redirect(f"/dashboard/preview/{post_id}")
